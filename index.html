@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FMCG Inventory Dashboard | CA Darshan Majithia</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+  :root{
+    --blue:#1A56DB; --green:#0D9E6A; --amber:#D97706; --red:#DC2626; --purple:#7C3AED;
+    --bg:#F7F9FC; --panel:#FFFFFF; --border:#E5E7EB; --text:#111827; --muted:#6B7280;
+    --sidebar:200px; --topbar:64px;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--text);font-size:13px;line-height:1.4}
+  a{text-decoration:none;color:inherit}
+
+  /* SIDEBAR */
+  .sidebar{position:fixed;left:0;top:0;width:var(--sidebar);height:100vh;background:#fff;border-right:1px solid var(--border);padding:20px 0;z-index:10}
+  .brand{padding:0 20px 20px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:10px}
+  .avatar{width:36px;height:36px;border-radius:50%;background:linear-gradient(135deg,var(--blue),var(--purple));display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;font-size:13px}
+  .brand-text{font-size:12px;font-weight:600;line-height:1.2}
+  .brand-text small{font-weight:400;color:var(--muted);font-size:10px}
+  .nav{padding:16px 0}
+  .nav-section{padding:6px 20px 4px;color:var(--muted);font-size:10px;text-transform:uppercase;letter-spacing:0.06em;font-weight:600}
+  .nav a{display:block;padding:8px 20px;color:#374151;font-size:12px;font-weight:500;border-left:3px solid transparent;transition:all .15s}
+  .nav a:hover{background:#F3F4F6}
+  .nav a.active{background:#EFF6FF;border-left-color:var(--blue);color:var(--blue);font-weight:600}
+  .sidebar-foot{position:absolute;bottom:16px;left:20px;right:20px;font-size:10px;color:var(--muted);line-height:1.4}
+  .sidebar-foot a{color:var(--blue)}
+
+  /* TOPBAR */
+  .topbar{position:fixed;left:var(--sidebar);right:0;top:0;height:var(--topbar);background:#fff;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;padding:0 24px;z-index:9}
+  .topbar h1{font-size:15px;font-weight:600}
+  .topbar h1 span{color:var(--muted);font-weight:400;margin-left:8px;font-size:12px}
+  .period-tabs{display:flex;gap:2px;background:#F3F4F6;border-radius:8px;padding:3px}
+  .period-tabs button{border:0;background:transparent;padding:5px 12px;font-size:11px;font-weight:600;color:var(--muted);border-radius:6px;cursor:pointer}
+  .period-tabs button.active{background:#fff;color:var(--text);box-shadow:0 1px 2px rgba(0,0,0,.06)}
+
+  /* MAIN */
+  .main{margin-left:var(--sidebar);padding:calc(var(--topbar) + 20px) 24px 32px}
+
+  /* ALERTS */
+  .alerts{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-bottom:18px}
+  .alert{background:#fff;border:1px solid var(--border);border-radius:10px;padding:12px 14px;display:flex;align-items:center;gap:12px}
+  .alert-icon{width:32px;height:32px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:700;flex-shrink:0}
+  .alert-icon.red{background:#FEE2E2;color:var(--red)}
+  .alert-icon.amber{background:#FEF3C7;color:var(--amber)}
+  .alert-icon.blue{background:#DBEAFE;color:var(--blue)}
+  .alert-text{font-size:12px;line-height:1.3}
+  .alert-text strong{display:block;font-size:13px;font-weight:600;margin-bottom:2px}
+  .alert-text span{color:var(--muted);font-size:11px}
+
+  /* KPI CARDS */
+  .kpi-row{display:grid;grid-template-columns:repeat(5,1fr);gap:14px;margin-bottom:18px}
+  .kpi{background:#fff;border:1px solid var(--border);border-radius:10px;padding:16px;position:relative;overflow:hidden}
+  .kpi::before{content:"";position:absolute;left:0;top:0;right:0;height:3px}
+  .kpi.b1::before{background:var(--blue)}
+  .kpi.b2::before{background:var(--green)}
+  .kpi.b3::before{background:var(--amber)}
+  .kpi.b4::before{background:var(--red)}
+  .kpi.b5::before{background:var(--purple)}
+  .kpi-label{font-size:11px;color:var(--muted);font-weight:500;text-transform:uppercase;letter-spacing:.04em;margin-bottom:6px}
+  .kpi-value{font-size:22px;font-weight:700;color:var(--text);letter-spacing:-0.01em}
+  .kpi-sub{font-size:11px;color:var(--muted);margin-top:2px}
+  .kpi-delta{display:inline-flex;align-items:center;gap:3px;font-size:11px;font-weight:600;margin-top:8px;padding:2px 6px;border-radius:4px}
+  .kpi-delta.up{color:var(--green);background:#D1FAE5}
+  .kpi-delta.down{color:var(--red);background:#FEE2E2}
+  .kpi-delta.neutral{color:var(--muted);background:#F3F4F6}
+
+  /* PANELS */
+  .grid{display:grid;gap:14px}
+  .grid-2{grid-template-columns:1fr 1fr}
+  .grid-3{grid-template-columns:2fr 1fr}
+  .panel{background:#fff;border:1px solid var(--border);border-radius:10px;padding:18px;margin-bottom:14px}
+  .panel-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}
+  .panel-head h3{font-size:13px;font-weight:600}
+  .panel-head .sub{font-size:11px;color:var(--muted);font-weight:400;margin-left:6px}
+  .legend{display:flex;gap:14px;font-size:11px;color:var(--muted)}
+  .legend i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:5px;vertical-align:middle}
+  .chart-wrap{position:relative;height:260px}
+  .chart-wrap.sm{height:220px}
+
+  /* TABLE */
+  table{width:100%;border-collapse:collapse;font-size:12px}
+  th{text-align:left;padding:8px 10px;color:var(--muted);font-weight:600;font-size:10px;text-transform:uppercase;letter-spacing:.04em;border-bottom:1px solid var(--border);background:#FAFBFC}
+  td{padding:9px 10px;border-bottom:1px solid #F3F4F6}
+  tr:last-child td{border-bottom:0}
+  .badge{display:inline-block;padding:2px 8px;border-radius:10px;font-size:10px;font-weight:600}
+  .b-green{background:#D1FAE5;color:#065F46}
+  .b-amber{background:#FEF3C7;color:#92400E}
+  .b-red{background:#FEE2E2;color:#991B1B}
+  .b-blue{background:#DBEAFE;color:#1E40AF}
+  .progress{height:6px;background:#F3F4F6;border-radius:3px;overflow:hidden;width:90px;display:inline-block;vertical-align:middle;margin-right:8px}
+  .progress > div{height:100%;border-radius:3px}
+  .num{font-variant-numeric:tabular-nums;font-feature-settings:"tnum";text-align:right}
+  .mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11px}
+
+  .footnote{font-size:10px;color:var(--muted);margin-top:14px;padding-top:12px;border-top:1px solid var(--border)}
+
+  @media (max-width:1100px){.kpi-row{grid-template-columns:repeat(2,1fr)}.grid-2,.grid-3{grid-template-columns:1fr}.alerts{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+
+<aside class="sidebar">
+  <div class="brand">
+    <div class="avatar">DM</div>
+    <div class="brand-text">CA Darshan Majithia<br><small>Finance Portfolio</small></div>
+  </div>
+  <nav class="nav">
+    <div class="nav-section">Operations</div>
+    <a href="#" class="active">Inventory Health</a>
+    <a href="#">Stock Movement</a>
+    <a href="#">Landed Cost</a>
+    <a href="#">Expiry & Write-off</a>
+    <div class="nav-section" style="margin-top:14px">Reporting</div>
+    <a href="#">Category P&amp;L</a>
+    <a href="#">SKU Profitability</a>
+    <a href="#">Reconciliation</a>
+  </nav>
+  <div class="sidebar-foot">
+    Portfolio build, sample data.<br>
+    <a href="https://darshanmajithia.github.io" target="_blank">darshanmajithia.github.io</a>
+  </div>
+</aside>
+
+<header class="topbar">
+  <h1>FMCG Inventory Health Dashboard <span>· Multi-warehouse, multi-category</span></h1>
+  <div class="period-tabs">
+    <button>WTD</button>
+    <button>MTD</button>
+    <button class="active">QTD</button>
+    <button>YTD</button>
+  </div>
+</header>
+
+<main class="main">
+
+  <!-- ALERT STRIP -->
+  <section class="alerts">
+    <div class="alert">
+      <div class="alert-icon red">!</div>
+      <div class="alert-text"><strong>14 SKUs expiring within 30 days</strong><span>Estimated NRV write-down AED 218K</span></div>
+    </div>
+    <div class="alert">
+      <div class="alert-icon amber">⚠</div>
+      <div class="alert-text"><strong>Slow-moving stock at 18.4% of value</strong><span>Above 15% policy threshold</span></div>
+    </div>
+    <div class="alert">
+      <div class="alert-icon blue">i</div>
+      <div class="alert-text"><strong>3 landed cost variances >5%</strong><span>Pending review with procurement</span></div>
+    </div>
+  </section>
+
+  <!-- KPI ROW -->
+  <section class="kpi-row">
+    <div class="kpi b1">
+      <div class="kpi-label">Inventory Value</div>
+      <div class="kpi-value">AED 12.8M</div>
+      <div class="kpi-sub">Across 4 warehouses</div>
+      <span class="kpi-delta up">▲ 4.2% vs LQ</span>
+    </div>
+    <div class="kpi b2">
+      <div class="kpi-label">Inventory Turnover</div>
+      <div class="kpi-value">6.4x</div>
+      <div class="kpi-sub">Annualized, COGS basis</div>
+      <span class="kpi-delta up">▲ 0.3x vs LQ</span>
+    </div>
+    <div class="kpi b3">
+      <div class="kpi-label">Days Inventory On Hand</div>
+      <div class="kpi-value">57 days</div>
+      <div class="kpi-sub">Target: 45 to 60 days</div>
+      <span class="kpi-delta neutral">● In range</span>
+    </div>
+    <div class="kpi b4">
+      <div class="kpi-label">Expiry Write-off (QTD)</div>
+      <div class="kpi-value">AED 312K</div>
+      <div class="kpi-sub">2.4% of avg inventory</div>
+      <span class="kpi-delta down">▼ AED 48K vs LQ</span>
+    </div>
+    <div class="kpi b5">
+      <div class="kpi-label">Stock Accuracy</div>
+      <div class="kpi-value">98.6%</div>
+      <div class="kpi-sub">Cycle count vs book</div>
+      <span class="kpi-delta up">▲ 0.4 pp vs LQ</span>
+    </div>
+  </section>
+
+  <!-- CHARTS ROW 1 -->
+  <section class="grid grid-3">
+    <div class="panel">
+      <div class="panel-head">
+        <div><h3>Inventory Value by Category<span class="sub">QTD, AED 000s</span></h3></div>
+        <div class="legend">
+          <span><i style="background:#1A56DB"></i>Beverages</span>
+          <span><i style="background:#0D9E6A"></i>Dairy</span>
+          <span><i style="background:#D97706"></i>Snacks</span>
+          <span><i style="background:#7C3AED"></i>Pantry</span>
+          <span><i style="background:#DC2626"></i>Frozen</span>
+        </div>
+      </div>
+      <div class="chart-wrap"><canvas id="catChart"></canvas></div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head">
+        <div><h3>Stock Age Profile<span class="sub">By value</span></h3></div>
+      </div>
+      <div class="chart-wrap"><canvas id="ageChart"></canvas></div>
+    </div>
+  </section>
+
+  <!-- CHARTS ROW 2 -->
+  <section class="grid grid-2">
+    <div class="panel">
+      <div class="panel-head">
+        <div><h3>Landed Cost Composition<span class="sub">QTD, % of inventory cost</span></h3></div>
+        <div class="legend">
+          <span><i style="background:#1A56DB"></i>FOB</span>
+          <span><i style="background:#0D9E6A"></i>Freight</span>
+          <span><i style="background:#D97706"></i>Duty</span>
+          <span><i style="background:#DC2626"></i>Insurance &amp; handling</span>
+        </div>
+      </div>
+      <div class="chart-wrap sm"><canvas id="landedChart"></canvas></div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head">
+        <div><h3>Turnover Trend by Category<span class="sub">Trailing 6 months, x</span></h3></div>
+      </div>
+      <div class="chart-wrap sm"><canvas id="trendChart"></canvas></div>
+    </div>
+  </section>
+
+  <!-- TABLES -->
+  <section class="grid grid-2">
+    <div class="panel">
+      <div class="panel-head">
+        <div><h3>Top 8 Slow-Moving SKUs<span class="sub">By value at risk</span></h3></div>
+      </div>
+      <table>
+        <thead><tr><th>SKU</th><th>Category</th><th>Days On Hand</th><th class="num">Stock Value (AED)</th><th>Status</th></tr></thead>
+        <tbody>
+          <tr><td class="mono">BEV-2204</td><td>Beverages</td><td>184</td><td class="num">486,200</td><td><span class="badge b-red">Expiry &lt;60d</span></td></tr>
+          <tr><td class="mono">SNK-1108</td><td>Snacks</td><td>162</td><td class="num">312,400</td><td><span class="badge b-red">Expiry &lt;60d</span></td></tr>
+          <tr><td class="mono">DRY-0907</td><td>Pantry</td><td>148</td><td class="num">274,800</td><td><span class="badge b-amber">Slow</span></td></tr>
+          <tr><td class="mono">FRZ-3301</td><td>Frozen</td><td>132</td><td class="num">218,600</td><td><span class="badge b-amber">Slow</span></td></tr>
+          <tr><td class="mono">DRY-0612</td><td>Dairy</td><td>118</td><td class="num">186,400</td><td><span class="badge b-amber">Slow</span></td></tr>
+          <tr><td class="mono">BEV-2118</td><td>Beverages</td><td>109</td><td class="num">164,200</td><td><span class="badge b-amber">Slow</span></td></tr>
+          <tr><td class="mono">SNK-1042</td><td>Snacks</td><td>96</td><td class="num">142,800</td><td><span class="badge b-blue">Watch</span></td></tr>
+          <tr><td class="mono">DRY-0418</td><td>Pantry</td><td>91</td><td class="num">128,400</td><td><span class="badge b-blue">Watch</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head">
+        <div><h3>Warehouse Reconciliation<span class="sub">Cycle count vs book</span></h3></div>
+      </div>
+      <table>
+        <thead><tr><th>Warehouse</th><th>Accuracy</th><th class="num">Variance (AED)</th><th>Last Count</th></tr></thead>
+        <tbody>
+          <tr><td>DXB Main</td><td><div class="progress"><div style="width:99%;background:var(--green)"></div></div>99.1%</td><td class="num">12,400</td><td>05 May</td></tr>
+          <tr><td>JAFZA</td><td><div class="progress"><div style="width:98%;background:var(--green)"></div></div>98.4%</td><td class="num">28,600</td><td>03 May</td></tr>
+          <tr><td>Riyadh</td><td><div class="progress"><div style="width:98%;background:var(--green)"></div></div>98.2%</td><td class="num">31,200</td><td>02 May</td></tr>
+          <tr><td>Sharjah Cold</td><td><div class="progress"><div style="width:97%;background:var(--amber)"></div></div>96.8%</td><td class="num">58,400</td><td>01 May</td></tr>
+        </tbody>
+      </table>
+      <div class="panel-head" style="margin-top:18px;margin-bottom:10px">
+        <div><h3 style="font-size:12px">Trade Promotion Accruals<span class="sub">IFRS 15 variable consideration</span></h3></div>
+      </div>
+      <table>
+        <thead><tr><th>Customer Tier</th><th>Type</th><th class="num">Accrual (AED)</th></tr></thead>
+        <tbody>
+          <tr><td>Key Accounts</td><td>Volume rebate</td><td class="num">486,000</td></tr>
+          <tr><td>Modern Trade</td><td>Listing fees</td><td class="num">142,000</td></tr>
+          <tr><td>HORECA</td><td>Promotional discount</td><td class="num">98,000</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <div class="footnote">
+    Built by CA Darshan Majithia. Sample data for portfolio demonstration of FMCG inventory accounting concepts (IAS 2 valuation, landed cost build-up, expiry-driven NRV adjustments, IFRS 15 variable consideration). No live or proprietary data.
+  </div>
+
+</main>
+
+<script>
+  Chart.defaults.font.family = '-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif';
+  Chart.defaults.font.size = 11;
+  Chart.defaults.color = '#6B7280';
+  Chart.defaults.borderColor = '#F3F4F6';
+
+  // Category bar
+  new Chart(document.getElementById('catChart'), {
+    type:'bar',
+    data:{
+      labels:['DXB Main','JAFZA','Riyadh','Sharjah Cold'],
+      datasets:[
+        {label:'Beverages',data:[1800,1240,980,180],backgroundColor:'#1A56DB'},
+        {label:'Dairy',data:[680,420,540,920],backgroundColor:'#0D9E6A'},
+        {label:'Snacks',data:[1120,860,720,140],backgroundColor:'#D97706'},
+        {label:'Pantry',data:[920,1100,860,80],backgroundColor:'#7C3AED'},
+        {label:'Frozen',data:[180,240,160,640],backgroundColor:'#DC2626'},
+      ]
+    },
+    options:{
+      responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{display:false}},
+      scales:{
+        x:{stacked:true,grid:{display:false}},
+        y:{stacked:true,grid:{color:'#F3F4F6'},ticks:{callback:v=>v+'K'}}
+      }
+    }
+  });
+
+  // Age doughnut
+  new Chart(document.getElementById('ageChart'), {
+    type:'doughnut',
+    data:{
+      labels:['0 to 30 days','31 to 60','61 to 90','91 to 180','>180 days'],
+      datasets:[{data:[42,28,16,10,4],backgroundColor:['#0D9E6A','#1A56DB','#D97706','#DC2626','#7C3AED'],borderWidth:2,borderColor:'#fff'}]
+    },
+    options:{
+      responsive:true,maintainAspectRatio:false,cutout:'62%',
+      plugins:{legend:{position:'right',labels:{usePointStyle:true,boxWidth:8,padding:10,font:{size:11}}}}
+    }
+  });
+
+  // Landed cost stacked horizontal
+  new Chart(document.getElementById('landedChart'), {
+    type:'bar',
+    data:{
+      labels:['Beverages','Dairy','Snacks','Pantry','Frozen'],
+      datasets:[
+        {label:'FOB',data:[72,68,74,70,64],backgroundColor:'#1A56DB'},
+        {label:'Freight',data:[12,14,10,12,18],backgroundColor:'#0D9E6A'},
+        {label:'Duty',data:[10,12,11,12,12],backgroundColor:'#D97706'},
+        {label:'Ins & Handling',data:[6,6,5,6,6],backgroundColor:'#DC2626'},
+      ]
+    },
+    options:{
+      indexAxis:'y',responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{display:false}},
+      scales:{
+        x:{stacked:true,max:100,grid:{color:'#F3F4F6'},ticks:{callback:v=>v+'%'}},
+        y:{stacked:true,grid:{display:false}}
+      }
+    }
+  });
+
+  // Turnover trend
+  new Chart(document.getElementById('trendChart'), {
+    type:'line',
+    data:{
+      labels:['Dec','Jan','Feb','Mar','Apr','May'],
+      datasets:[
+        {label:'Beverages',data:[8.2,8.4,8.1,8.6,8.8,9.0],borderColor:'#1A56DB',backgroundColor:'rgba(26,86,219,0.05)',tension:.35,fill:true,pointRadius:3},
+        {label:'Dairy',data:[10.1,10.4,10.6,10.8,11.0,11.2],borderColor:'#0D9E6A',backgroundColor:'rgba(13,158,106,0.05)',tension:.35,fill:false,pointRadius:3},
+        {label:'Snacks',data:[5.8,5.6,5.7,6.0,6.2,6.4],borderColor:'#D97706',backgroundColor:'rgba(217,119,6,0.05)',tension:.35,fill:false,pointRadius:3},
+        {label:'Pantry',data:[4.2,4.4,4.3,4.6,4.5,4.7],borderColor:'#7C3AED',backgroundColor:'rgba(124,58,237,0.05)',tension:.35,fill:false,pointRadius:3},
+        {label:'Frozen',data:[3.2,3.4,3.3,3.5,3.6,3.8],borderColor:'#DC2626',backgroundColor:'rgba(220,38,38,0.05)',tension:.35,fill:false,pointRadius:3},
+      ]
+    },
+    options:{
+      responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{position:'bottom',labels:{usePointStyle:true,boxWidth:8,padding:10,font:{size:10}}}},
+      scales:{y:{grid:{color:'#F3F4F6'},ticks:{callback:v=>v+'x'}},x:{grid:{display:false}}}
+    }
+  });
+</script>
+</body>
+</html>
